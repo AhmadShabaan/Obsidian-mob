@@ -1,0 +1,1608 @@
+{
+ "version": 1,
+ "scoring": {
+  "weights": {
+   "Critical": 40,
+   "High": 20,
+   "Medium": 8,
+   "Low": 3,
+   "Info": 0
+  },
+  "grades": [
+   {
+    "max": 0,
+    "label": "Minimal"
+   },
+   {
+    "max": 14,
+    "label": "Low"
+   },
+   {
+    "max": 34,
+    "label": "Elevated"
+   },
+   {
+    "max": 59,
+    "label": "High"
+   },
+   {
+    "max": 100,
+    "label": "Critical"
+   }
+  ]
+ },
+ "agents": {
+  "vision": {
+   "ports": "tag:reachability",
+   "probes": [
+    "ping"
+   ]
+  },
+  "edith": {
+   "ports": "tag:banner",
+   "probes": [
+    "banner"
+   ]
+  },
+  "jarvis": {
+   "ports": "tag:catalog",
+   "probes": []
+  },
+  "friday": {
+   "ports": "tag:web",
+   "probes": [
+    "web"
+   ]
+  },
+  "ultron": {
+   "ports": "1-1024,tag:catalog",
+   "probes": [
+    "ping",
+    "banner",
+    "web",
+    "tls",
+    "detect",
+    "scripts",
+    "udp",
+    "os"
+   ]
+  },
+  "dume": {
+   "ports": "1-1024,tag:catalog",
+   "probes": [
+    "udp"
+   ]
+  },
+  "u": {
+   "ports": "tag:catalog",
+   "probes": [
+    "detect"
+   ]
+  },
+  "scribe": {
+   "ports": "tag:tls",
+   "probes": [
+    "tls"
+   ]
+  }
+ },
+ "services": [
+  {
+   "port": 20,
+   "name": "FTP data",
+   "tags": [],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 21,
+   "name": "FTP",
+   "tags": [
+    "banner"
+   ],
+   "severity": "High",
+   "title": "FTP service exposed",
+   "why": "FTP sends credentials and data in cleartext.",
+   "fix": "Replace with SFTP/FTPS or restrict the service to trusted hosts.",
+   "enabled": true
+  },
+  {
+   "port": 22,
+   "name": "SSH",
+   "tags": [
+    "banner",
+    "reachability"
+   ],
+   "severity": "Info",
+   "title": "SSH service exposed",
+   "why": "SSH is encrypted but is a common brute-force target.",
+   "fix": "Use key-based auth, disable root login and restrict source IPs.",
+   "enabled": true
+  },
+  {
+   "port": 23,
+   "name": "Telnet",
+   "tags": [
+    "banner"
+   ],
+   "severity": "Critical",
+   "title": "Telnet service exposed",
+   "why": "Telnet is unencrypted remote administration.",
+   "fix": "Disable Telnet and use SSH instead.",
+   "enabled": true
+  },
+  {
+   "port": 25,
+   "name": "SMTP",
+   "tags": [
+    "banner"
+   ],
+   "severity": "Medium",
+   "title": "SMTP service exposed",
+   "why": "Mail servers can be misconfigured as open relays.",
+   "fix": "Verify relay restrictions and require STARTTLS.",
+   "enabled": true
+  },
+  {
+   "port": 53,
+   "name": "DNS",
+   "tags": [
+    "reachability"
+   ],
+   "severity": "Low",
+   "title": "DNS service exposed",
+   "why": "Open resolvers can be abused for amplification.",
+   "fix": "Restrict recursion to internal clients.",
+   "enabled": true
+  },
+  {
+   "port": 80,
+   "name": "HTTP",
+   "tags": [
+    "web",
+    "reachability"
+   ],
+   "severity": "Low",
+   "title": "Unencrypted HTTP service",
+   "why": "Traffic over HTTP can be read or modified in transit.",
+   "fix": "Redirect HTTP to HTTPS and enable HSTS.",
+   "enabled": true
+  },
+  {
+   "port": 110,
+   "name": "POP3",
+   "tags": [
+    "banner"
+   ],
+   "severity": "Medium",
+   "title": "POP3 cleartext mail access",
+   "why": "POP3 without TLS exposes mailbox credentials.",
+   "fix": "Use POP3S (995) and disable plain POP3.",
+   "enabled": true
+  },
+  {
+   "port": 111,
+   "name": "RPC",
+   "tags": [],
+   "severity": "Medium",
+   "title": "RPC portmapper exposed",
+   "why": "Portmapper reveals RPC services and can be abused for amplification.",
+   "fix": "Block port 111 at the firewall unless required.",
+   "enabled": true
+  },
+  {
+   "port": 135,
+   "name": "MS RPC",
+   "tags": [],
+   "severity": "High",
+   "title": "Microsoft RPC exposed",
+   "why": "MS-RPC has a long history of remote vulnerabilities.",
+   "fix": "Block 135 from untrusted networks.",
+   "enabled": true
+  },
+  {
+   "port": 139,
+   "name": "NetBIOS",
+   "tags": [],
+   "severity": "High",
+   "title": "NetBIOS session service exposed",
+   "why": "NetBIOS leaks host and share information.",
+   "fix": "Disable NetBIOS over TCP/IP or firewall it.",
+   "enabled": true
+  },
+  {
+   "port": 143,
+   "name": "IMAP",
+   "tags": [
+    "banner"
+   ],
+   "severity": "Medium",
+   "title": "IMAP cleartext mail access",
+   "why": "IMAP without TLS exposes mailbox credentials.",
+   "fix": "Use IMAPS (993) and disable plain IMAP.",
+   "enabled": true
+  },
+  {
+   "port": 443,
+   "name": "HTTPS",
+   "tags": [
+    "web",
+    "tls",
+    "reachability"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 445,
+   "name": "SMB",
+   "tags": [
+    "reachability"
+   ],
+   "severity": "High",
+   "title": "SMB file sharing exposed",
+   "why": "SMB is a frequent ransomware and worm entry point.",
+   "fix": "Never expose SMB to untrusted networks; disable SMBv1 and require signing.",
+   "enabled": true
+  },
+  {
+   "port": 465,
+   "name": "SMTPS",
+   "tags": [
+    "tls"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 587,
+   "name": "SMTP submission",
+   "tags": [],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 631,
+   "name": "IPP",
+   "tags": [],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 993,
+   "name": "IMAPS",
+   "tags": [
+    "tls"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 995,
+   "name": "POP3S",
+   "tags": [
+    "tls"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 1433,
+   "name": "MSSQL",
+   "tags": [],
+   "severity": "High",
+   "title": "MSSQL database exposed",
+   "why": "Databases should not be reachable from client networks.",
+   "fix": "Restrict database access to application servers only.",
+   "enabled": true
+  },
+  {
+   "port": 1521,
+   "name": "Oracle DB",
+   "tags": [],
+   "severity": "High",
+   "title": "Oracle database listener exposed",
+   "why": "Database listeners should not be broadly reachable.",
+   "fix": "Restrict listener access with firewall rules.",
+   "enabled": true
+  },
+  {
+   "port": 1723,
+   "name": "PPTP",
+   "tags": [],
+   "severity": "High",
+   "title": "PPTP VPN exposed",
+   "why": "PPTP relies on broken MS-CHAPv2 authentication.",
+   "fix": "Migrate to WireGuard, IPsec or OpenVPN.",
+   "enabled": true
+  },
+  {
+   "port": 1883,
+   "name": "MQTT",
+   "tags": [],
+   "severity": "Medium",
+   "title": "MQTT broker without TLS",
+   "why": "Plain MQTT is often deployed without authentication.",
+   "fix": "Require authentication and use MQTT over TLS (8883).",
+   "enabled": true
+  },
+  {
+   "port": 2049,
+   "name": "NFS",
+   "tags": [],
+   "severity": "High",
+   "title": "NFS share exposed",
+   "why": "NFS exports can leak or allow modification of files.",
+   "fix": "Restrict exports to known hosts and use NFSv4 with Kerberos.",
+   "enabled": true
+  },
+  {
+   "port": 2375,
+   "name": "Docker API",
+   "tags": [
+    "web"
+   ],
+   "severity": "Critical",
+   "title": "Docker API without TLS",
+   "why": "An unauthenticated Docker API grants full host control.",
+   "fix": "Disable the TCP socket or require TLS client certificates (2376).",
+   "enabled": true
+  },
+  {
+   "port": 3000,
+   "name": "Web/app",
+   "tags": [
+    "web"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 3306,
+   "name": "MySQL",
+   "tags": [
+    "banner"
+   ],
+   "severity": "High",
+   "title": "MySQL database exposed",
+   "why": "Databases should not be reachable from client networks.",
+   "fix": "Bind MySQL to localhost or restrict by firewall.",
+   "enabled": true
+  },
+  {
+   "port": 3389,
+   "name": "RDP",
+   "tags": [
+    "reachability"
+   ],
+   "severity": "High",
+   "title": "Remote Desktop exposed",
+   "why": "RDP is a top target for brute force and remote exploits.",
+   "fix": "Put RDP behind a VPN or gateway and enable NLA and MFA.",
+   "enabled": true
+  },
+  {
+   "port": 5000,
+   "name": "Web/app",
+   "tags": [
+    "web"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 5432,
+   "name": "PostgreSQL",
+   "tags": [],
+   "severity": "High",
+   "title": "PostgreSQL database exposed",
+   "why": "Databases should not be reachable from client networks.",
+   "fix": "Restrict pg_hba.conf and firewall access.",
+   "enabled": true
+  },
+  {
+   "port": 5672,
+   "name": "AMQP",
+   "tags": [],
+   "severity": "Medium",
+   "title": "AMQP broker exposed",
+   "why": "Message brokers often keep default credentials.",
+   "fix": "Change default credentials and enable TLS.",
+   "enabled": true
+  },
+  {
+   "port": 5900,
+   "name": "VNC",
+   "tags": [],
+   "severity": "High",
+   "title": "VNC remote desktop exposed",
+   "why": "VNC often uses weak or no passwords and no encryption.",
+   "fix": "Tunnel VNC over SSH or VPN and set a strong password.",
+   "enabled": true
+  },
+  {
+   "port": 6379,
+   "name": "Redis",
+   "tags": [
+    "banner"
+   ],
+   "severity": "Critical",
+   "title": "Redis exposed",
+   "why": "Redis defaults to no authentication and can lead to code execution.",
+   "fix": "Bind to localhost, enable protected-mode and requirepass/ACLs.",
+   "enabled": true
+  },
+  {
+   "port": 8000,
+   "name": "HTTP-alt",
+   "tags": [
+    "web"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 8080,
+   "name": "HTTP-alt",
+   "tags": [
+    "web"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 8081,
+   "name": "HTTP-alt",
+   "tags": [
+    "web"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 8443,
+   "name": "HTTPS-alt",
+   "tags": [
+    "web",
+    "tls"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 8888,
+   "name": "HTTP-alt",
+   "tags": [
+    "web"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 9000,
+   "name": "App service",
+   "tags": [
+    "web"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 9090,
+   "name": "App service",
+   "tags": [
+    "web"
+   ],
+   "severity": "Info",
+   "title": "",
+   "why": "",
+   "fix": "",
+   "enabled": true
+  },
+  {
+   "port": 9200,
+   "name": "Elasticsearch",
+   "tags": [
+    "web"
+   ],
+   "severity": "High",
+   "title": "Elasticsearch HTTP API exposed",
+   "why": "Unauthenticated Elasticsearch leaks indexed data.",
+   "fix": "Enable security features and restrict network access.",
+   "enabled": true
+  },
+  {
+   "port": 11211,
+   "name": "Memcached",
+   "tags": [
+    "banner"
+   ],
+   "severity": "High",
+   "title": "Memcached exposed",
+   "why": "Memcached has no authentication and enables DDoS amplification.",
+   "fix": "Bind to localhost and disable UDP.",
+   "enabled": true
+  },
+  {
+   "port": 27017,
+   "name": "MongoDB",
+   "tags": [],
+   "severity": "Critical",
+   "title": "MongoDB exposed",
+   "why": "MongoDB instances without auth are frequently wiped or ransomed.",
+   "fix": "Enable authentication and bind to private interfaces.",
+   "enabled": true
+  }
+ ],
+ "evidenceRules": [
+  {
+   "id": "ssh-outdated",
+   "field": "evidence",
+   "pattern": "OpenSSH_[1-7]\\.\\d+",
+   "severity": "Medium",
+   "title": "Outdated {match}",
+   "fix": "Upgrade OpenSSH to a currently supported release.",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "tls-untrusted",
+   "field": "evidence",
+   "pattern": "certificate validation failed",
+   "severity": "Medium",
+   "title": "TLS certificate not trusted",
+   "fix": "Install a valid certificate from a trusted CA that matches the hostname.",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "server-version",
+   "field": "evidence",
+   "pattern": "(?<=Server: )[A-Za-z][\\w-]*/\\d[\\w.]*",
+   "severity": "Low",
+   "title": "Server version disclosed: {match}",
+   "fix": "Hide version details (e.g. server_tokens off / ServerTokens Prod).",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "ftp-anonymous-hint",
+   "field": "evidence",
+   "pattern": "anonymous",
+   "severity": "Medium",
+   "title": "FTP banner mentions anonymous access",
+   "fix": "Disable anonymous FTP unless intentionally public.",
+   "enabled": true,
+   "ignoreCase": true
+  },
+  {
+   "id": "redis-noauth",
+   "field": "evidence",
+   "pattern": "\\[redis-info\\] .*redis_version",
+   "severity": "Critical",
+   "title": "Redis answers without authentication",
+   "fix": "Set requirepass/ACLs, enable protected-mode and bind Redis to localhost.",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "memcached-open",
+   "field": "evidence",
+   "pattern": "\\[memcached-version\\] VERSION",
+   "severity": "High",
+   "title": "Memcached answers without authentication",
+   "fix": "Bind memcached to localhost, disable UDP and firewall port 11211.",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "ftp-anonymous-login",
+   "field": "evidence",
+   "pattern": "\\[ftp-anon\\] 230",
+   "severity": "High",
+   "title": "Anonymous FTP login allowed",
+   "fix": "Disable anonymous FTP unless the share is intentionally public and read-only.",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "tls-cert-expired",
+   "field": "evidence",
+   "pattern": "\\[tls-info\\] certificate EXPIRED",
+   "severity": "High",
+   "title": "TLS certificate expired",
+   "fix": "Renew the certificate and automate renewal.",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "http-writable-methods",
+   "field": "evidence",
+   "pattern": "writable methods: ",
+   "severity": "Medium",
+   "title": "Writable HTTP methods enabled",
+   "fix": "Disable PUT/DELETE/TRACE unless the API requires them; restrict with auth.",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "http-sensitive-path",
+   "field": "evidence",
+   "pattern": "\\[http-sensitive-paths\\] exposed:",
+   "severity": "High",
+   "title": "Sensitive file exposed over HTTP",
+   "fix": "Remove or block access to source, config and backup files (.git, .env, backups).",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "cors-wildcard-origin",
+   "field": "evidence",
+   "pattern": "\\[cors-check\\] (reflects arbitrary Origin|allows any origin)",
+   "severity": "Medium",
+   "title": "Permissive CORS policy",
+   "fix": "Allow only trusted origins; never combine a reflected/`*` origin with credentials.",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "default-credentials",
+   "field": "evidence",
+   "pattern": "\\[default-creds\\] accepted default credentials",
+   "severity": "Critical",
+   "title": "Default credentials accepted",
+   "fix": "Change the default username and password immediately and disable unused accounts.",
+   "enabled": true,
+   "ignoreCase": false
+  },
+  {
+   "id": "smtp-open-relay",
+   "field": "evidence",
+   "pattern": "\\[smtp-open-relay\\] accepted relay",
+   "severity": "High",
+   "title": "SMTP server may be an open relay",
+   "fix": "Require authentication for relaying and restrict RCPT to local domains.",
+   "enabled": true,
+   "ignoreCase": false
+  }
+ ],
+ "discovery": {
+  "probePorts": [
+   80,
+   443,
+   22,
+   445,
+   139,
+   53,
+   8080,
+   62078,
+   554,
+   9100,
+   8008,
+   3389
+  ],
+  "timeoutMs": 450,
+  "concurrency": 24,
+  "icmp": true,
+  "multicast": true
+ },
+ "deviceRules": [
+  {
+   "kind": "Apple device",
+   "icon": "phone",
+   "anyPorts": [
+    62078
+   ],
+   "allPorts": []
+  },
+  {
+   "kind": "Printer",
+   "icon": "print",
+   "anyPorts": [
+    9100,
+    631
+   ],
+   "allPorts": []
+  },
+  {
+   "kind": "Camera / media",
+   "icon": "camera",
+   "anyPorts": [
+    554
+   ],
+   "allPorts": []
+  },
+  {
+   "kind": "Chromecast / TV",
+   "icon": "tv",
+   "anyPorts": [
+    8008,
+    8009
+   ],
+   "allPorts": []
+  },
+  {
+   "kind": "Windows host",
+   "icon": "desktop",
+   "anyPorts": [
+    445,
+    139,
+    3389
+   ],
+   "allPorts": []
+  },
+  {
+   "kind": "Router / gateway",
+   "icon": "router",
+   "anyPorts": [
+    80,
+    443
+   ],
+   "allPorts": [
+    53
+   ]
+  },
+  {
+   "kind": "Linux / server",
+   "icon": "server",
+   "anyPorts": [
+    22
+   ],
+   "allPorts": []
+  },
+  {
+   "kind": "Web device",
+   "icon": "web",
+   "anyPorts": [
+    80,
+    443,
+    8080
+   ],
+   "allPorts": []
+  }
+ ],
+ "headerChecks": [
+  {
+   "name": "HTTPS",
+   "type": "https",
+   "headers": [],
+   "weight": 25,
+   "severity": "High",
+   "missing": "Final page is served over plain HTTP"
+  },
+  {
+   "name": "Strict-Transport-Security",
+   "type": "present",
+   "headers": [
+    "strict-transport-security"
+   ],
+   "weight": 15,
+   "severity": "Medium",
+   "missing": "Browsers may downgrade to HTTP"
+  },
+  {
+   "name": "Content-Security-Policy",
+   "type": "present",
+   "headers": [
+    "content-security-policy"
+   ],
+   "weight": 15,
+   "severity": "Medium",
+   "missing": "No XSS mitigation policy"
+  },
+  {
+   "name": "Clickjacking protection",
+   "type": "present",
+   "headers": [
+    "x-frame-options"
+   ],
+   "contains": {
+    "content-security-policy": "frame-ancestors"
+   },
+   "weight": 10,
+   "severity": "Low",
+   "missing": "Page may be framed (clickjacking)"
+  },
+  {
+   "name": "X-Content-Type-Options",
+   "type": "equals",
+   "headers": [
+    "x-content-type-options"
+   ],
+   "value": "nosniff",
+   "weight": 10,
+   "severity": "Low",
+   "missing": "MIME sniffing not disabled"
+  },
+  {
+   "name": "Referrer-Policy",
+   "type": "present",
+   "headers": [
+    "referrer-policy"
+   ],
+   "weight": 8,
+   "severity": "Low",
+   "missing": "Missing"
+  },
+  {
+   "name": "Permissions-Policy",
+   "type": "present",
+   "headers": [
+    "permissions-policy"
+   ],
+   "weight": 7,
+   "severity": "Low",
+   "missing": "Missing"
+  },
+  {
+   "name": "No version disclosure",
+   "type": "no_version",
+   "headers": [
+    "server",
+    "x-powered-by"
+   ],
+   "weight": 5,
+   "severity": "Low",
+   "missing": "Software version disclosed"
+  },
+  {
+   "name": "Cookie flags",
+   "type": "cookie_flags",
+   "headers": [
+    "secure",
+    "httponly"
+   ],
+   "weight": 5,
+   "severity": "Low",
+   "missing": "Cookies lack Secure/HttpOnly"
+  }
+ ],
+ "headerGrades": [
+  {
+   "min": 90,
+   "label": "A"
+  },
+  {
+   "min": 75,
+   "label": "B"
+  },
+  {
+   "min": 60,
+   "label": "C"
+  },
+  {
+   "min": 40,
+   "label": "D"
+  },
+  {
+   "min": 0,
+   "label": "F"
+  }
+ ],
+ "fingerprints": [
+  {
+   "id": "tls-required",
+   "pattern": "^HTTP/\\S+ 400[\\s\\S]*(HTTPS port|HTTPS server|SSL-enabled)",
+   "service": "TLS",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "tls-alert",
+   "pattern": "^\\x15\\x03",
+   "service": "TLS",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "dns-bind-version",
+   "pattern": "version\\x04bind[\\s\\S]{10,40}?[^-\\d.](\\d+(?:\\.\\d+)+)",
+   "service": "DNS",
+   "product": "BIND",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": true
+  },
+  {
+   "id": "dns",
+   "pattern": "^[\\s\\S]{14}\\x07version\\x04bind",
+   "service": "DNS",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": true
+  },
+  {
+   "id": "mariadb-version",
+   "pattern": "^[\\s\\S]{3}\\x00\\x0a(?:5\\.5\\.5-)?(\\d+(?:\\.\\d+)+)-MariaDB",
+   "service": "MySQL",
+   "product": "MariaDB",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "mysql-version",
+   "pattern": "^[\\s\\S]{3}\\x00\\x0a(\\d+(?:\\.\\d+)+)(?![^\\x00]*MariaDB)",
+   "service": "MySQL",
+   "product": "MySQL",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "redis-version",
+   "pattern": "redis_version:(\\d+(?:\\.\\d+)+)",
+   "service": "Redis",
+   "product": "Redis",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "memcached-version",
+   "pattern": "^VERSION (\\d+(?:\\.\\d+)+)",
+   "service": "Memcached",
+   "product": "Memcached",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "mongodb-version",
+   "pattern": "\\x02version\\x00[\\s\\S]{4}(\\d+(?:\\.\\d+)+)[\\s\\S]*\\x02gitVersion",
+   "service": "MongoDB",
+   "product": "MongoDB",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "elasticsearch-version",
+   "pattern": "\"number\"\\s*:\\s*\"(\\d+(?:\\.\\d+)+)\"[\\s\\S]*lucene",
+   "service": "HTTP",
+   "product": "Elasticsearch",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "couchdb-version",
+   "pattern": "\"couchdb\"[\\s\\S]*?\"version\"\\s*:\\s*\"(\\d+(?:\\.\\d+)+)",
+   "service": "HTTP",
+   "product": "CouchDB",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "docker-version",
+   "pattern": "\"Version\"\\s*:\\s*\"(\\d+(?:\\.\\d+)+)\"[\\s\\S]*\"ApiVersion\"",
+   "service": "HTTP",
+   "product": "Docker",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "postgresql",
+   "pattern": "^[SN]$",
+   "service": "PostgreSQL",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "telnet",
+   "pattern": "^\\xff[\\xfb-\\xfe]",
+   "service": "Telnet",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "ssh",
+   "pattern": "^SSH-\\d",
+   "service": "SSH",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "http",
+   "pattern": "^HTTP/\\d",
+   "service": "HTTP",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "rtsp",
+   "pattern": "^RTSP/\\d",
+   "service": "RTSP",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "ftp",
+   "pattern": "^220[ -].*FTP",
+   "service": "FTP",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": true
+  },
+  {
+   "id": "smtp",
+   "pattern": "^220[ -].*(SMTP|Postfix|Exim|Sendmail|mail)",
+   "service": "SMTP",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": true
+  },
+  {
+   "id": "pop3",
+   "pattern": "^\\+OK",
+   "service": "POP3",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "imap",
+   "pattern": "^\\* OK",
+   "service": "IMAP",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "vnc",
+   "pattern": "^RFB \\d",
+   "service": "VNC",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "redis",
+   "pattern": "^(\\+PONG|-NOAUTH|-ERR)",
+   "service": "Redis",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  },
+  {
+   "id": "mysql",
+   "pattern": "mysql_native_password|MariaDB",
+   "service": "MySQL",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": true
+  },
+  {
+   "id": "tls",
+   "pattern": "^TLS ",
+   "service": "TLS",
+   "product": "",
+   "cpe": "",
+   "versionGroup": 1,
+   "ignoreCase": false
+  }
+ ],
+ "udpProbes": [
+  {
+   "port": 7,
+   "name": "echo",
+   "payloadHex": "0d0a"
+  },
+  {
+   "port": 19,
+   "name": "chargen",
+   "payloadHex": "0d0a"
+  },
+  {
+   "port": 53,
+   "name": "DNS",
+   "payloadHex": "1234010000010000000000000000010001"
+  },
+  {
+   "port": 69,
+   "name": "TFTP",
+   "payloadHex": "00016f6273696469616e006e6574617363696900"
+  },
+  {
+   "port": 111,
+   "name": "RPC portmapper",
+   "payloadHex": "72244f010000000000000002000186a0000000020000000000000000000000000000000000000000"
+  },
+  {
+   "port": 123,
+   "name": "NTP",
+   "payloadHex": "1b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "port": 137,
+   "name": "NetBIOS name service",
+   "payloadHex": "82940000000100000000000020434b4141414141414141414141414141414141414141414141414141414141410000210001"
+  },
+  {
+   "port": 161,
+   "name": "SNMP",
+   "payloadHex": "302602010004067075626c6963a019020100020100020100300e300c06082b060102010101000500"
+  },
+  {
+   "port": 177,
+   "name": "XDMCP",
+   "payloadHex": "00010002000100"
+  },
+  {
+   "port": 500,
+   "name": "IKE / ISAKMP",
+   "payloadHex": "112233445566778800000000000000000110020000000000000000500000003800000001000000010000002c01010001000000240101000080010005800200028003000180040002800b0001000c000400007080"
+  },
+  {
+   "port": 520,
+   "name": "RIP",
+   "payloadHex": "010100000000000000000000000000000000000000000010"
+  },
+  {
+   "port": 1434,
+   "name": "MS-SQL",
+   "payloadHex": "02"
+  },
+  {
+   "port": 1900,
+   "name": "SSDP / UPnP",
+   "payloadHex": "4d2d534541524348202a20485454502f312e310d0a484f53543a3233392e3235352e3235352e3235303a313930300d0a4d414e3a22737364703a646973636f766572220d0a4d583a310d0a53543a737364703a616c6c0d0a0d0a"
+  },
+  {
+   "port": 3478,
+   "name": "STUN",
+   "payloadHex": "000100002112a4424f6273696469616e55445031"
+  },
+  {
+   "port": 5351,
+   "name": "NAT-PMP",
+   "payloadHex": "0000"
+  },
+  {
+   "port": 5353,
+   "name": "mDNS",
+   "payloadHex": "000000000001000000000000095f7365727669636573075f646e732d7364045f756470056c6f63616c00000c0001"
+  },
+  {
+   "port": 5683,
+   "name": "CoAP",
+   "payloadHex": "40010001bb2e77656c6c2d6b6e6f776e04636f7265"
+  },
+  {
+   "port": 11211,
+   "name": "Memcached",
+   "payloadHex": "000000000001000076657273696f6e0d0a"
+  },
+  {
+   "port": 27015,
+   "name": "Source / Steam",
+   "payloadHex": "ffffffff54536f7572636520456e67696e6520517565727900"
+  }
+ ],
+ "osRules": [
+  {
+   "os": "Windows",
+   "pattern": "Microsoft-IIS|Microsoft-HTTPAPI|Windows",
+   "anyPorts": [],
+   "allPorts": []
+  },
+  {
+   "os": "Linux (Ubuntu)",
+   "pattern": "Ubuntu",
+   "anyPorts": [],
+   "allPorts": []
+  },
+  {
+   "os": "Linux (Debian)",
+   "pattern": "Debian|Raspbian",
+   "anyPorts": [],
+   "allPorts": []
+  },
+  {
+   "os": "Linux (RHEL family)",
+   "pattern": "CentOS|Red Hat|RHEL|Fedora|Rocky|AlmaLinux",
+   "anyPorts": [],
+   "allPorts": []
+  },
+  {
+   "os": "FreeBSD",
+   "pattern": "FreeBSD",
+   "anyPorts": [],
+   "allPorts": []
+  },
+  {
+   "os": "OpenWrt (Linux)",
+   "pattern": "OpenWrt|LuCI",
+   "anyPorts": [],
+   "allPorts": []
+  },
+  {
+   "os": "MikroTik RouterOS",
+   "pattern": "RouterOS|MikroTik",
+   "anyPorts": [],
+   "allPorts": []
+  },
+  {
+   "os": "Android",
+   "pattern": "Android",
+   "anyPorts": [],
+   "allPorts": []
+  },
+  {
+   "os": "macOS / iOS",
+   "pattern": "Darwin|macOS|Mac OS X",
+   "anyPorts": [],
+   "allPorts": []
+  },
+  {
+   "os": "Windows",
+   "pattern": "",
+   "anyPorts": [
+    3389
+   ],
+   "allPorts": [
+    135,
+    445
+   ]
+  },
+  {
+   "os": "Windows",
+   "pattern": "",
+   "anyPorts": [],
+   "allPorts": [
+    135,
+    445
+   ]
+  },
+  {
+   "os": "iOS / iPadOS",
+   "pattern": "",
+   "anyPorts": [
+    62078
+   ],
+   "allPorts": []
+  },
+  {
+   "os": "macOS",
+   "pattern": "",
+   "anyPorts": [
+    548
+   ],
+   "allPorts": []
+  },
+  {
+   "os": "Printer firmware",
+   "pattern": "",
+   "anyPorts": [
+    9100,
+    631
+   ],
+   "allPorts": []
+  },
+  {
+   "os": "Linux / Unix (likely)",
+   "pattern": "",
+   "anyPorts": [
+    22
+   ],
+   "allPorts": []
+  }
+ ],
+ "scripts": [
+  {
+   "id": "http-title",
+   "type": "http-title",
+   "ports": "tag:web",
+   "category": "scanning",
+   "enabled": true
+  },
+  {
+   "id": "http-methods",
+   "type": "http-methods",
+   "ports": "tag:web",
+   "category": "scanning",
+   "enabled": true
+  },
+  {
+   "id": "http-robots",
+   "type": "http-robots",
+   "ports": "tag:web",
+   "category": "scanning",
+   "enabled": true
+  },
+  {
+   "id": "tls-info",
+   "type": "tls-info",
+   "ports": "tag:tls",
+   "category": "scanning",
+   "enabled": true
+  },
+  {
+   "id": "redis-info",
+   "type": "redis-info",
+   "ports": "6379",
+   "category": "assessment",
+   "enabled": true
+  },
+  {
+   "id": "memcached-version",
+   "type": "memcached-version",
+   "ports": "11211",
+   "category": "assessment",
+   "enabled": true
+  },
+  {
+   "id": "ftp-anon",
+   "type": "ftp-anon",
+   "ports": "21",
+   "category": "assessment",
+   "enabled": true
+  },
+  {
+   "id": "http-sensitive-paths",
+   "type": "http-paths",
+   "ports": "tag:web",
+   "category": "assessment",
+   "enabled": true
+  },
+  {
+   "id": "cors-check",
+   "type": "cors-check",
+   "ports": "tag:web",
+   "category": "assessment",
+   "enabled": true
+  },
+  {
+   "id": "default-creds",
+   "type": "default-creds",
+   "ports": "tag:web",
+   "category": "offensive",
+   "enabled": true
+  },
+  {
+   "id": "smtp-open-relay",
+   "type": "smtp-open-relay",
+   "ports": "25,465,587",
+   "category": "offensive",
+   "enabled": true
+  },
+  {
+   "id": "example-http-banner",
+   "type": "custom",
+   "category": "scanning",
+   "ports": "tag:web",
+   "enabled": false,
+   "send": "HEAD / HTTP/1.0\\r\\nHost: {host}\\r\\n\\r\\n",
+   "match": "Server:\\s*([^\\r\\n]+)",
+   "service": "HTTP",
+   "versionGroup": 1,
+   "tls": false,
+   "waitMs": 2000
+  }
+ ],
+ "intel": {
+  "nvdUrl": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+  "cpeUrl": "https://services.nvd.nist.gov/rest/json/cpes/2.0",
+  "kevUrl": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+  "epssUrl": "https://api.first.org/data/v1/epss",
+  "maxCves": 100,
+  "ignoreProducts": [
+   "http",
+   "https",
+   "ssh",
+   "tls",
+   "ssl",
+   "smtp",
+   "esmtp",
+   "ftp",
+   "imap",
+   "pop3",
+   "rfb",
+   "amqp",
+   "mqtt",
+   "rtsp",
+   "sip",
+   "utf",
+   "iso",
+   "version",
+   "ver",
+   "v",
+   "protocol",
+   "server",
+   "upnp",
+   "dlnadoc",
+   "linux",
+   "windows",
+   "microsoft-windows",
+   "gcc",
+   "cgi",
+   "name",
+   "at",
+   "on",
+   "from",
+   "port"
+  ],
+  "versionHeaders": [
+   "server",
+   "x-powered-by",
+   "x-aspnet-version",
+   "x-aspnetmvc-version",
+   "x-generator",
+   "x-jenkins",
+   "x-runtime-version",
+   "via"
+  ],
+  "productAliases": {
+   "apache": "apache:http_server",
+   "microsoft-iis": "microsoft:internet_information_services",
+   "mysql": "oracle:mysql"
+  }
+ },
+ "serviceProbes": [
+  {
+   "id": "DNSVersionBind",
+   "payload": "\\x00\\x1e\\x00\\x06\\x01\\x00\\x00\\x01\\x00\\x00\\x00\\x00\\x00\\x00\\x07\\x76\\x65\\x72\\x73\\x69\\x6f\\x6e\\x04\\x62\\x69\\x6e\\x64\\x00\\x00\\x10\\x00\\x03",
+   "ports": "53",
+   "waitMs": 2500,
+   "tls": false,
+   "service": ""
+  },
+  {
+   "id": "redis-info",
+   "payload": "INFO server\\r\\n",
+   "ports": "6379",
+   "waitMs": 2000,
+   "tls": false,
+   "service": ""
+  },
+  {
+   "id": "MemcachedVersion",
+   "payload": "version\\r\\n",
+   "ports": "11211",
+   "waitMs": 1500,
+   "tls": false,
+   "service": ""
+  },
+  {
+   "id": "MongoBuildInfo",
+   "payload": "\\x38\\x00\\x00\\x00\\x01\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\xdd\\x07\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x23\\x00\\x00\\x00\\x10\\x62\\x75\\x69\\x6c\\x64\\x49\\x6e\\x66\\x6f\\x00\\x01\\x00\\x00\\x00\\x02\\x24\\x64\\x62\\x00\\x06\\x00\\x00\\x00\\x61\\x64\\x6d\\x69\\x6e\\x00\\x00",
+   "ports": "27017",
+   "waitMs": 2500,
+   "tls": false,
+   "service": ""
+  },
+  {
+   "id": "PostgresSSLRequest",
+   "payload": "\\x00\\x00\\x00\\x08\\x04\\xd2\\x16\\x2f",
+   "ports": "5432",
+   "waitMs": 1500,
+   "tls": false,
+   "service": ""
+  },
+  {
+   "id": "DockerVersion",
+   "payload": "GET /version HTTP/1.1\\r\\nHost: {host}\\r\\nConnection: close\\r\\n\\r\\n",
+   "ports": "2375",
+   "waitMs": 3000,
+   "tls": false,
+   "service": ""
+  },
+  {
+   "id": "GetRequest",
+   "payload": "GET / HTTP/1.1\\r\\nHost: {host}\\r\\nConnection: close\\r\\n\\r\\n",
+   "ports": "any",
+   "waitMs": 4000,
+   "tls": false,
+   "service": "HTTP"
+  },
+  {
+   "id": "TLSSessionReq",
+   "payload": "GET / HTTP/1.1\\r\\nHost: {host}\\r\\nConnection: close\\r\\n\\r\\n",
+   "ports": "any",
+   "waitMs": 4000,
+   "tls": true,
+   "service": "TLS"
+  },
+  {
+   "id": "GenericLines",
+   "payload": "\\r\\n\\r\\n",
+   "ports": "any",
+   "waitMs": 1500,
+   "tls": false,
+   "service": "HTTP"
+  },
+  {
+   "id": "MissingPage",
+   "payload": "GET /obsidian-version-check HTTP/1.1\\r\\nHost: {host}\\r\\nConnection: close\\r\\n\\r\\n",
+   "ports": "any",
+   "waitMs": 3000,
+   "tls": false,
+   "service": "HTTP"
+  },
+  {
+   "id": "RTSPRequest",
+   "payload": "OPTIONS / RTSP/1.0\\r\\n\\r\\n",
+   "ports": "554,8554",
+   "waitMs": 1500,
+   "tls": false,
+   "service": ""
+  },
+  {
+   "id": "Help",
+   "payload": "HELP\\r\\n",
+   "ports": "any",
+   "waitMs": 1500,
+   "tls": false,
+   "service": ""
+  }
+ ]
+}

@@ -1,0 +1,290 @@
+[
+ {
+  "id": "git-exposed",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /.git/HEAD HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "ref:\\s*refs/",
+  "service": "Git",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "High",
+   "title": "Exposed .git repository",
+   "fix": "Block access to the .git directory; it can leak source and secrets."
+  }
+ },
+ {
+  "id": "env-exposed",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /.env HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "^[A-Z][A-Z0-9_]+=",
+  "service": "dotenv",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Critical",
+   "title": "Exposed .env file",
+   "fix": "Remove .env from the web root; rotate any leaked credentials."
+  }
+ },
+ {
+  "id": "ds-store",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /.DS_Store HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "Bud1|\\x00\\x00\\x00\\x01Bud1",
+  "service": "macOS",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Low",
+   "title": "Exposed .DS_Store",
+   "fix": "Delete .DS_Store files from the web root (they list filenames)."
+  }
+ },
+ {
+  "id": "apache-status",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /server-status HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "Apache Server Status",
+  "service": "Apache",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Medium",
+   "title": "Apache server-status exposed",
+   "fix": "Restrict mod_status to localhost."
+  }
+ },
+ {
+  "id": "phpinfo",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /phpinfo.php HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "phpinfo\\(\\)|PHP Version",
+  "service": "PHP",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Medium",
+   "title": "phpinfo() page exposed",
+   "fix": "Remove phpinfo pages from production."
+  }
+ },
+ {
+  "id": "spring-actuator",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /actuator/health HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "\"status\"\\s*:\\s*\"",
+  "service": "Spring Boot",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Medium",
+   "title": "Spring Boot actuator exposed",
+   "fix": "Secure or disable actuator endpoints in production."
+  }
+ },
+ {
+  "id": "spring-env",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /actuator/env HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "\"activeProfiles\"|\"propertySources\"",
+  "service": "Spring Boot",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "High",
+   "title": "Spring actuator /env exposed",
+   "fix": "Disable the env actuator; it can leak configuration and secrets."
+  }
+ },
+ {
+  "id": "wp-config-bak",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /wp-config.php.bak HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "DB_PASSWORD|DB_NAME",
+  "service": "WordPress",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Critical",
+   "title": "WordPress config backup exposed",
+   "fix": "Remove backup copies of wp-config.php from the web root."
+  }
+ },
+ {
+  "id": "backup-sql",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /backup.sql HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "CREATE TABLE|INSERT INTO|-- MySQL dump",
+  "service": "SQL dump",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "High",
+   "title": "Database dump exposed",
+   "fix": "Remove database backups from the web root."
+  }
+ },
+ {
+  "id": "security-txt",
+  "type": "custom",
+  "category": "scanning",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /.well-known/security.txt HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "Contact:",
+  "service": "security.txt",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Info",
+   "title": "security.txt present",
+   "fix": "Informational: a security contact policy is published."
+  }
+ },
+ {
+  "id": "robots",
+  "type": "custom",
+  "category": "scanning",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /robots.txt HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "Disallow:\\s*\\S",
+  "service": "robots.txt",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Info",
+   "title": "robots.txt lists disallowed paths",
+   "fix": "Informational: review what robots.txt reveals."
+  }
+ },
+ {
+  "id": "htaccess",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /.htaccess HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "RewriteEngine|AuthType|Require ",
+  "service": "Apache",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Medium",
+   "title": "Exposed .htaccess",
+   "fix": "Block access to .htaccess files."
+  }
+ },
+ {
+  "id": "php-errors",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET / HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "(Fatal error|Warning):.*on line \\d+",
+  "service": "PHP",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Low",
+   "title": "PHP errors shown to visitors",
+   "fix": "Turn off display_errors in production."
+  }
+ },
+ {
+  "id": "dir-listing",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET / HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "<title>Index of /|Directory listing for",
+  "service": "HTTP",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "Low",
+   "title": "Directory listing enabled",
+   "fix": "Disable automatic directory listing (Options -Indexes)."
+  }
+ },
+ {
+  "id": "laravel-telescope",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /telescope/requests HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "Telescope|laravel",
+  "service": "Laravel",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "High",
+   "title": "Laravel Telescope exposed",
+   "fix": "Restrict Telescope to local/authorised users."
+  }
+ },
+ {
+  "id": "adminer",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "tag:web",
+  "enabled": true,
+  "send": "GET /adminer.php HTTP/1.1\\r\\nHost: {host}\\r\\nUser-Agent: Obsidian-Audit\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n",
+  "match": "Adminer|login-password",
+  "service": "Adminer",
+  "versionGroup": 1,
+  "tls": false,
+  "waitMs": 4000,
+  "finding": {
+   "severity": "High",
+   "title": "Adminer database tool exposed",
+   "fix": "Remove Adminer or restrict access."
+  }
+ }
+]

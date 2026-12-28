@@ -1,0 +1,9 @@
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: juice-shop
+    ports:
+      # Deliberately vulnerable app, published to the whole LAN for the Kali box.
+      # Use "127.0.0.1:3000:3000" to limit it to this PC again.
+      - "3000:3000"
+    restart: "no"

@@ -1,0 +1,51 @@
+services:
+  # ---- Redis (quiz calls it redis-va, empty DB on 127.0.0.1:6379) ----
+  redis-va:
+    image: redis:7.4.12
+    container_name: redis-va
+    # No persistence: starts empty every time.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    restart: "no"
+
+  # ---- Kafka (single-node KRaft, no ZooKeeper) ----
+  kafka:
+    image: apache/kafka:4.3.2
+    container_name: kafka
+    ports:
+      - "127.0.0.1:9092:9092"
+    environment:
+      # Put the Kafka CLI scripts on PATH so `docker exec kafka kafka-topics.sh ...`
+      # works verbatim (the scripts must run from their real dir to find their jars).
+      PATH: "/opt/kafka/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    restart: "no"
+
+  # ---- Toolbox: python3 + redis library, holds threat_detection.py ----
+  # Stands in for "your home directory" where the detector runs.
+  toolbox:
+    image: python:3.12-slim
+    container_name: toolbox
+    working_dir: /root
+    depends_on:
+      - redis-va
+    environment:
+      REDIS_HOST: redis-va
+      REDIS_PORT: "6379"
+    volumes:
+      - ./threat_detection.py:/root/threat_detection.py:ro
+    command: ["sh", "-c", "pip install --quiet --root-user-action=ignore redis && echo TOOLBOX_READY && tail -f /dev/null"]
+    restart: "no"

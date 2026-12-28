@@ -1,0 +1,338 @@
+[
+ {
+  "path": "/.git/HEAD",
+  "severity": "High",
+  "title": "Exposed Git repository",
+  "fix": "Deny web access to the .git directory.",
+  "match": "ref:\\s*refs/"
+ },
+ {
+  "path": "/.git/config",
+  "severity": "High",
+  "title": "Exposed Git config",
+  "fix": "Deny web access to the .git directory.",
+  "match": "\\[core\\]|remote \\\""
+ },
+ {
+  "path": "/.env",
+  "severity": "Critical",
+  "title": "Exposed .env file",
+  "fix": "Move .env out of the web root and rotate any leaked secrets.",
+  "match": "^[A-Z][A-Z0-9_]+="
+ },
+ {
+  "path": "/.svn/entries",
+  "severity": "Medium",
+  "title": "Exposed Subversion metadata",
+  "fix": "Remove .svn directories from the web root.",
+  "match": "svn:|dir\\n"
+ },
+ {
+  "path": "/.htpasswd",
+  "severity": "High",
+  "title": "Exposed .htpasswd (password hashes)",
+  "fix": "Block access to .htpasswd.",
+  "match": ":\\$|:\\{SHA\\}"
+ },
+ {
+  "path": "/.htaccess",
+  "severity": "Medium",
+  "title": "Exposed .htaccess",
+  "fix": "Block access to .htaccess files.",
+  "match": "RewriteEngine|AuthType|Require "
+ },
+ {
+  "path": "/wp-config.php.bak",
+  "severity": "Critical",
+  "title": "WordPress config backup exposed",
+  "fix": "Remove backup copies of wp-config.php.",
+  "match": "DB_PASSWORD|DB_NAME"
+ },
+ {
+  "path": "/config.php.bak",
+  "severity": "High",
+  "title": "PHP config backup exposed",
+  "fix": "Remove .bak copies of config files.",
+  "match": "password|DB_|define\\("
+ },
+ {
+  "path": "/backup.sql",
+  "severity": "High",
+  "title": "Database dump exposed",
+  "fix": "Remove SQL dumps from the web root.",
+  "match": "CREATE TABLE|INSERT INTO|MySQL dump"
+ },
+ {
+  "path": "/database.sql",
+  "severity": "High",
+  "title": "Database dump exposed",
+  "fix": "Remove SQL dumps from the web root.",
+  "match": "CREATE TABLE|INSERT INTO"
+ },
+ {
+  "path": "/dump.sql",
+  "severity": "High",
+  "title": "Database dump exposed",
+  "fix": "Remove SQL dumps from the web root.",
+  "match": "CREATE TABLE|INSERT INTO"
+ },
+ {
+  "path": "/.aws/credentials",
+  "severity": "Critical",
+  "title": "Exposed AWS credentials",
+  "fix": "Remove and rotate the AWS keys immediately.",
+  "match": "aws_access_key_id"
+ },
+ {
+  "path": "/.ssh/id_rsa",
+  "severity": "Critical",
+  "title": "Exposed SSH private key",
+  "fix": "Remove and rotate the key immediately.",
+  "match": "PRIVATE KEY"
+ },
+ {
+  "path": "/.DS_Store",
+  "severity": "Low",
+  "title": "Exposed .DS_Store (lists filenames)",
+  "fix": "Delete .DS_Store files from the web root.",
+  "match": "Bud1"
+ },
+ {
+  "path": "/sftp-config.json",
+  "severity": "High",
+  "title": "Exposed SFTP config (may hold passwords)",
+  "fix": "Remove sftp-config.json from the web root.",
+  "match": "\\\"host\\\"|\\\"password\\\""
+ },
+ {
+  "path": "/server-status",
+  "severity": "Medium",
+  "title": "Apache server-status exposed",
+  "fix": "Restrict mod_status to localhost.",
+  "match": "Apache Server Status"
+ },
+ {
+  "path": "/server-info",
+  "severity": "Medium",
+  "title": "Apache server-info exposed",
+  "fix": "Restrict mod_info to localhost.",
+  "match": "Apache Server Information"
+ },
+ {
+  "path": "/phpinfo.php",
+  "severity": "Medium",
+  "title": "phpinfo() page exposed",
+  "fix": "Remove phpinfo pages from production.",
+  "match": "phpinfo\\(\\)|PHP Version"
+ },
+ {
+  "path": "/info.php",
+  "severity": "Medium",
+  "title": "phpinfo() page exposed",
+  "fix": "Remove phpinfo pages from production.",
+  "match": "phpinfo\\(\\)|PHP Version"
+ },
+ {
+  "path": "/actuator/env",
+  "severity": "High",
+  "title": "Spring actuator /env exposed",
+  "fix": "Disable the env actuator in production.",
+  "match": "propertySources|activeProfiles"
+ },
+ {
+  "path": "/actuator/health",
+  "severity": "Medium",
+  "title": "Spring actuator exposed",
+  "fix": "Secure or disable actuator endpoints.",
+  "match": "\\\"status\\\"\\s*:"
+ },
+ {
+  "path": "/elmah.axd",
+  "severity": "High",
+  "title": "ELMAH error log exposed",
+  "fix": "Restrict elmah.axd to authenticated admins.",
+  "match": "Error Log for|ELMAH"
+ },
+ {
+  "path": "/trace.axd",
+  "severity": "High",
+  "title": "ASP.NET trace viewer exposed",
+  "fix": "Disable tracing in production (trace enabled=\"false\").",
+  "match": "Application Trace|trace.axd"
+ },
+ {
+  "path": "/phpmyadmin/",
+  "severity": "Medium",
+  "title": "phpMyAdmin interface reachable",
+  "fix": "Restrict phpMyAdmin by IP or remove it."
+ },
+ {
+  "path": "/pma/",
+  "severity": "Medium",
+  "title": "phpMyAdmin interface reachable",
+  "fix": "Restrict phpMyAdmin by IP or remove it."
+ },
+ {
+  "path": "/adminer.php",
+  "severity": "High",
+  "title": "Adminer database tool reachable",
+  "fix": "Remove Adminer or restrict access."
+ },
+ {
+  "path": "/manager/html",
+  "severity": "High",
+  "title": "Tomcat Manager reachable",
+  "fix": "Restrict the Tomcat manager and change default creds.",
+  "match": "Tomcat|401"
+ },
+ {
+  "path": "/solr/",
+  "severity": "Medium",
+  "title": "Apache Solr admin reachable",
+  "fix": "Restrict Solr admin access."
+ },
+ {
+  "path": "/jenkins/",
+  "severity": "Medium",
+  "title": "Jenkins interface reachable",
+  "fix": "Require authentication and restrict Jenkins."
+ },
+ {
+  "path": "/wp-admin/",
+  "severity": "Low",
+  "title": "WordPress admin reachable",
+  "fix": "Protect wp-admin with extra authentication."
+ },
+ {
+  "path": "/wp-login.php",
+  "severity": "Low",
+  "title": "WordPress login reachable",
+  "fix": "Limit login attempts and enforce strong passwords."
+ },
+ {
+  "path": "/administrator/",
+  "severity": "Low",
+  "title": "Admin interface reachable",
+  "fix": "Restrict administrative interfaces."
+ },
+ {
+  "path": "/admin/",
+  "severity": "Low",
+  "title": "Admin interface reachable",
+  "fix": "Restrict administrative interfaces."
+ },
+ {
+  "path": "/.vscode/",
+  "severity": "Low",
+  "title": "Editor config directory exposed",
+  "fix": "Remove .vscode from the web root."
+ },
+ {
+  "path": "/.idea/",
+  "severity": "Low",
+  "title": "Editor config directory exposed",
+  "fix": "Remove .idea from the web root."
+ },
+ {
+  "path": "/xmlrpc.php",
+  "severity": "Medium",
+  "title": "WordPress XML-RPC enabled",
+  "fix": "Disable xmlrpc.php if unused (brute-force/DDoS amplifier).",
+  "match": "XML-RPC server accepts|methodCall"
+ },
+ {
+  "path": "/wp-json/wp/v2/users",
+  "severity": "Medium",
+  "title": "WordPress user enumeration via REST",
+  "fix": "Restrict the users REST endpoint.",
+  "match": "\\\"slug\\\"|\\\"id\\\""
+ },
+ {
+  "path": "/cgi-bin/",
+  "severity": "Low",
+  "title": "cgi-bin directory reachable",
+  "fix": "Confirm CGI scripts are intended and patched."
+ },
+ {
+  "path": "/cgi-bin/test-cgi",
+  "severity": "Medium",
+  "title": "Legacy test-cgi script present",
+  "fix": "Remove test-cgi (information disclosure)."
+ },
+ {
+  "path": "/cgi-bin/printenv",
+  "severity": "Medium",
+  "title": "printenv CGI present",
+  "fix": "Remove printenv (leaks environment)."
+ },
+ {
+  "path": "/cgi-bin/test.cgi",
+  "severity": "Low",
+  "title": "Test CGI script present",
+  "fix": "Remove test scripts from cgi-bin."
+ },
+ {
+  "path": "/web.config",
+  "severity": "Medium",
+  "title": "IIS web.config reachable",
+  "fix": "Block access to web.config.",
+  "match": "<configuration|<system.web"
+ },
+ {
+  "path": "/crossdomain.xml",
+  "severity": "Low",
+  "title": "Flash crossdomain policy present",
+  "fix": "Review crossdomain.xml for wildcard allow.",
+  "match": "cross-domain-policy|allow-access-from"
+ },
+ {
+  "path": "/clientaccesspolicy.xml",
+  "severity": "Low",
+  "title": "Silverlight policy present",
+  "fix": "Review for wildcard access.",
+  "match": "access-policy"
+ },
+ {
+  "path": "/composer.json",
+  "severity": "Low",
+  "title": "composer.json reachable (reveals dependencies)",
+  "fix": "Block access to dependency manifests."
+ },
+ {
+  "path": "/package.json",
+  "severity": "Low",
+  "title": "package.json reachable (reveals dependencies)",
+  "fix": "Block access to dependency manifests."
+ },
+ {
+  "path": "/Dockerfile",
+  "severity": "Low",
+  "title": "Dockerfile reachable",
+  "fix": "Block access to build files."
+ },
+ {
+  "path": "/docker-compose.yml",
+  "severity": "Medium",
+  "title": "docker-compose.yml reachable (may hold secrets)",
+  "fix": "Block access to compose files.",
+  "match": "services:|image:"
+ },
+ {
+  "path": "/.well-known/security.txt",
+  "severity": "Info",
+  "title": "security.txt present",
+  "fix": "Informational: a security contact policy is published."
+ },
+ {
+  "path": "/robots.txt",
+  "severity": "Info",
+  "title": "robots.txt present",
+  "fix": "Informational: review disallowed paths it reveals."
+ },
+ {
+  "path": "/sitemap.xml",
+  "severity": "Info",
+  "title": "sitemap.xml present",
+  "fix": "Informational: enumerates site structure."
+ }
+]

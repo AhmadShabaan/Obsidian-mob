@@ -1,0 +1,14 @@
+.dart_tool/
+build/
+.flutter-plugins-dependencies
+android/local.properties
+android/.gradle/
+.env
+.env.*
+.runtime/
+backend/runtime*.log
+*.jks
+*.keystore
+
+# Third-party reference documents (not part of the app; kept local)
+recovered-from-git/

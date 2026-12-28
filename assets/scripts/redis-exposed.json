@@ -1,0 +1,17 @@
+[
+ {
+  "id": "redis-exposed",
+  "type": "custom",
+  "category": "assessment",
+  "ports": "6379",
+  "send": "INFO server\\r\\n",
+  "match": "redis_version:([\\d.]+)",
+  "service": "Redis",
+  "versionGroup": 1,
+  "finding": {
+   "severity": "High",
+   "title": "Redis reachable and answering",
+   "fix": "Require auth (requirepass/ACL), enable protected-mode, bind to localhost."
+  }
+ }
+]

@@ -1,0 +1,43 @@
+rules_version = '2';
+// Obsidian SOC sync. Publish in Firebase console -> Firestore -> Rules.
+//
+// Firestore OR-combines every rule that matches a path, so a broad
+// users/{uid}/{document=**} rule would silently grant write access to the
+// audit trail too. Each collection therefore gets its own explicit rule.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Evidence vault: scan reports sealed with SHA-256.
+    match /users/{uid}/scans/{scanId} {
+      allow read, write: if isOwner(uid)
+        && (request.method == 'delete' || request.resource.data.sha256 is string);
+    }
+
+    // Findings and remediation status.
+    match /users/{uid}/findings/{findingId} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // Audit trail: append-only. Events can be created and read by their
+    // owner, never edited or deleted, not even by the owner.
+    match /users/{uid}/audit/{eventId} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.action is string
+        && request.resource.data.at is timestamp;
+      allow update, delete: if false;
+    }
+
+    // Team detection rule sets: any signed-in analyst can read and publish.
+    match /rulesets/{name} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.resource.data.json is string
+        && request.resource.data.sha256 is string
+        && request.resource.data.json.size() < 900000;
+    }
+  }
+}
