@@ -1,6 +1,9 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../lan_discovery.dart';
 import '../widgets.dart';
 
 class DiscoverScreen extends StatelessWidget {
@@ -10,10 +13,20 @@ class DiscoverScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // This screen is pushed as its own route, so the main scaffold's
+    // ListenableBuilder does not cover it. Listen to AppState here, otherwise
+    // the sweep runs but the progress and host list never repaint (the screen
+    // sat at "Scanning 0/254" while the engine was already done).
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('LAN discovery')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+    // Fixed widgets above the results list, kept out of ListView.builder.
+    final prefix = <Widget>[
       const SectionTitle('Your network'),
       Card(
         child: Column(children: [
@@ -54,7 +67,7 @@ class DiscoverScreen extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       Text('Probes 254 addresses with TCP connects on the ${app.rules.probePorts.length} discovery ports from your rules'
-          '${app.rules.icmpDiscovery ? ', ICMP ping' : ''}${app.rules.multicastDiscovery ? ' and SSDP/mDNS multicast queries' : ''}. A refused connection '
+          '${app.rules.icmpDiscovery && !Platform.isAndroid ? ', ICMP ping' : ''}${app.rules.multicastDiscovery ? ' and SSDP/mDNS multicast queries' : ''}. A refused connection '
           'also counts as a live host. Only sweep networks you are authorized to assess.',
           style: theme.textTheme.bodySmall),
       const SizedBox(height: 10),
@@ -78,16 +91,9 @@ class DiscoverScreen extends StatelessWidget {
         Text(app.sweepStatus, style: theme.textTheme.bodySmall),
       ],
       SectionTitle('Live hosts (${app.lanHosts.length})'),
-      if (app.lanHosts.isEmpty)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.devices_other),
-            title: Text(app.sweeping ? 'Searching…' : 'No hosts yet'),
-            subtitle: const Text('Run a sweep to map devices on this network.'),
-          ),
-        ),
-      for (final h in app.lanHosts)
-        Card(
+    ];
+
+    Widget hostTile(LanHost h) => Card(
           child: ListTile(
             leading: CircleAvatar(
               backgroundColor: theme.colorScheme.primaryContainer,
@@ -107,8 +113,29 @@ class DiscoverScreen extends StatelessWidget {
               onPressed: () => onScanHost(h.ip),
             ),
           ),
-        ),
-    ]),
+        );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('LAN discovery')),
+      // Lazy list: with dozens of hosts found, rebuilding every card on each
+      // progress tick froze the UI thread on the phone.
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        itemCount: prefix.length + (app.lanHosts.isEmpty ? 1 : app.lanHosts.length),
+        itemBuilder: (context, i) {
+          if (i < prefix.length) return prefix[i];
+          if (app.lanHosts.isEmpty) {
+            return Card(
+              child: ListTile(
+                leading: const Icon(Icons.devices_other),
+                title: Text(app.sweeping ? 'Searching…' : 'No hosts yet'),
+                subtitle: const Text('Run a sweep to map devices on this network.'),
+              ),
+            );
+          }
+          return hostTile(app.lanHosts[i - prefix.length]);
+        },
+      ),
     );
   }
 

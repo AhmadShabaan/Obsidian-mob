@@ -4,6 +4,16 @@ import 'dart:io';
 
 import 'rules.dart';
 
+/// Lightweight sweep tracing. Flip to true to print stage markers to logcat
+/// (tag "flutter") for diagnosing stalls on a device.
+const bool _lanTrace = false;
+void _t(String msg) {
+  if (_lanTrace) {
+    // ignore: avoid_print
+    print('[lan] $msg');
+  }
+}
+
 class LanHost {
   LanHost(this.ip, this.latencyMs, this.openPorts, this.kind, {Set<String>? methods})
       : methods = methods ?? <String>{};
@@ -63,21 +73,49 @@ class LanDiscovery {
     final timeout = Duration(milliseconds: rules.discoveryTimeoutMs);
     final controller = StreamController<LanHost>();
     final found = <String, LanHost>{};
-    var next = 1, done = 0;
+    var next = 1, done = 0, lastEmitted = 0;
+
+    // Worst case for one address: the TCP connects (they run in parallel, so
+    // one timeout window) + an ICMP ping + a reverse lookup. An overall
+    // deadline guarantees the sweep always ends, even if the platform wedges
+    // a socket or a ping process (reported as "hangs" on some devices).
+    final perIp = rules.discoveryTimeoutMs + 4500;
+    final overallMs = ((254 / rules.discoveryConcurrency).ceil() * perIp * 130 ~/ 100 + 10000).clamp(60000, 300000);
+    final deadline = DateTime.now().add(Duration(milliseconds: overallMs));
+    bool timeUp() => DateTime.now().isAfter(deadline);
+    bool stop() => (isCancelled?.call() ?? false) || timeUp();
 
     // Multicast listeners run alongside the sweep.
     final multicast = rules.multicastDiscovery ? multicastDiscover(base) : Future.value(<String, (String, String)>{});
 
+    _t('sweep start base=$base conc=${rules.discoveryConcurrency} timeoutMs=${rules.discoveryTimeoutMs} icmp=${rules.icmpDiscovery} multicast=${rules.multicastDiscovery} android=${Platform.isAndroid}');
+
     Future<void> worker() async {
-      while (next <= 254 && !(isCancelled?.call() ?? false)) {
+      while (next <= 254 && !stop()) {
         final ip = '$base.${next++}';
-        final host = await probeHost(ip, rules, timeout);
+        final host = await probeHost(ip, rules, timeout).timeout(
+            Duration(milliseconds: perIp + 2000),
+            onTimeout: () {
+              _t('probe $ip TIMED OUT at worker level');
+              return null;
+            }); // one wedged probe must not stall a worker
         done++;
-        onProgress?.call(done);
+        if (done <= 3 || done % 32 == 0) _t('done=$done (last ip=$ip)');
+        // Batch progress ticks: one per IP is far too many UI rebuilds on a
+        // phone (the app stopped responding mid-sweep). Always emit the last.
+        if (done - lastEmitted >= 10 || done >= 254) {
+          lastEmitted = done;
+          onProgress?.call(done);
+        }
         if (host != null && !controller.isClosed) {
           found[ip] = host;
           controller.add(host);
         }
+      }
+      // Make sure the final count is always reported.
+      if (done > lastEmitted) {
+        lastEmitted = done;
+        onProgress?.call(done);
       }
     }
 
@@ -86,6 +124,7 @@ class LanDiscovery {
         await Future.wait([for (var i = 0; i < rules.discoveryConcurrency; i++) worker()]);
         final extra = await multicast;
         for (final e in extra.entries) {
+          if (stop()) break;
           final known = found[e.key];
           if (known != null) {
             known.methods.add(e.value.$1);
@@ -100,6 +139,10 @@ class LanDiscovery {
           } catch (_) {}
           if (!controller.isClosed) controller.add(h);
         }
+      } catch (e) {
+        // Surface sweep failures to the consumer (the UI shows
+        // "Sweep failed: …") instead of dying as an unhandled zone error.
+        if (!controller.isClosed) controller.addError(e);
       } finally {
         await controller.close();
       }
@@ -108,18 +151,37 @@ class LanDiscovery {
   }
 
   /// One ICMP echo through the system ping tool. Returns RTT in ms or null.
+  /// Runs ping with a killable handle: a timed-out ping is killed, not
+  /// abandoned (254 orphaned ping processes made Android unstable).
   static Future<int?> icmpPing(String ip, {int timeoutSec = 1}) async {
+    Process? p;
+    Timer? killer;
     try {
       final args = Platform.isWindows ? ['-n', '1', '-w', '${timeoutSec * 1000}', ip] : ['-c', '1', '-W', '$timeoutSec', ip];
       final w = Stopwatch()..start();
-      final r = await Process.run('ping', args).timeout(Duration(seconds: timeoutSec + 2));
-      if (r.exitCode != 0) return null;
-      final out = '${r.stdout}';
+      p = await Process.start('ping', args);
+      killer = Timer(Duration(seconds: timeoutSec + 2), () {
+        try {
+          p?.kill();
+        } catch (_) {}
+      });
+      final out = await p.stdout.transform(systemEncoding.decoder).join().timeout(
+            Duration(seconds: timeoutSec + 3),
+            onTimeout: () => '',
+          );
+      await p.stderr.drain<void>().timeout(const Duration(seconds: 1), onTimeout: () {});
+      final code = await p.exitCode.timeout(const Duration(seconds: 1), onTimeout: () => -1);
+      if (code != 0) return null;
       if (Platform.isWindows && !out.contains('TTL=')) return null; // "unreachable" can exit 0 on Windows
       final t = RegExp(r'time[=<]\s*([\d.]+)').firstMatch(out);
       return t == null ? w.elapsedMilliseconds : double.parse(t.group(1)!).round();
     } catch (_) {
       return null;
+    } finally {
+      killer?.cancel();
+      try {
+        p?.kill();
+      } catch (_) {}
     }
   }
 
@@ -128,6 +190,13 @@ class LanDiscovery {
     final methods = <String>{};
     int? firstLatency;
     final open = <int>[];
+    // ICMP uses the external `ping` tool, which forks a process. On Android
+    // forking the app heap blocks the Dart isolate's main thread; doing it
+    // from every worker froze the whole sweep (progress stuck at 0). TCP
+    // connect probes already prove a host is alive — an open OR a refused
+    // port — and SSDP/mDNS covers devices that ignore TCP, so on Android we
+    // rely on those and skip the process-spawning ping. Desktop keeps ICMP.
+    final useIcmp = rules.icmpDiscovery && !Platform.isAndroid;
     await Future.wait([
       ...rules.probePorts.map((port) async {
         Socket? s;
@@ -147,7 +216,7 @@ class LanDiscovery {
           s?.destroy();
         }
       }),
-      if (rules.icmpDiscovery)
+      if (useIcmp)
         () async {
           final rtt = await icmpPing(ip);
           if (rtt != null) {
@@ -175,7 +244,10 @@ class LanDiscovery {
     final sockets = <RawDatagramSocket>[];
     try {
       Future<void> send(String group, int port, List<int> payload, String method) async {
-        final s = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+        // Bind is bounded: on some devices this primitive can stall, and the
+        // sweep must never wait on it forever.
+        final s = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0)
+            .timeout(const Duration(seconds: 2), onTimeout: () => throw TimeoutException('multicast bind timed out'));
         sockets.add(s);
         s.multicastHops = 2;
         s.listen((e) {
