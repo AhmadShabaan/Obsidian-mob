@@ -159,6 +159,92 @@ class Dissector {
     return roots;
   }
 
+  /// A compact one-line description of a packet for a live capture list, e.g.
+  /// "TCP 10.0.0.2:51514 → 140.82.121.4:443 SYN" or "DNS query example.com".
+  static String summarize(List<int> b) {
+    try {
+      if (b.isNotEmpty && (b[0] >> 4) == 4 && b.length >= 20) {
+        final ihl = (b[0] & 0x0f) * 4;
+        final proto = b[9];
+        final src = _ipv4Str(b, 12);
+        final dst = _ipv4Str(b, 16);
+        if (proto == 6 && b.length >= ihl + 14) {
+          final sp = _u16(b, ihl), dp = _u16(b, ihl + 2);
+          final fb = b[ihl + 13];
+          final flags = [
+            if ((fb & 0x02) != 0) 'SYN',
+            if ((fb & 0x01) != 0) 'FIN',
+            if ((fb & 0x04) != 0) 'RST',
+            if ((fb & 0x10) != 0) 'ACK',
+            if ((fb & 0x08) != 0) 'PSH',
+          ].join(' ');
+          return 'TCP $src:$sp → $dst:$dp${flags.isEmpty ? '' : '  $flags'}';
+        }
+        if (proto == 17 && b.length >= ihl + 8) {
+          final sp = _u16(b, ihl), dp = _u16(b, ihl + 2);
+          if (sp == 53 || dp == 53) {
+            final q = _dns(b, ihl + 8, b.length);
+            final name = q.children.firstWhere((c) => c.label.startsWith('Query:'), orElse: () => DissectNode('')).label;
+            return name.isEmpty ? 'DNS $src:$sp → $dst:$dp' : 'DNS $src → $dst  ${name.replaceFirst('Query: ', '')}';
+          }
+          return 'UDP $src:$sp → $dst:$dp';
+        }
+        return '${_ipProto(proto)} $src → $dst';
+      }
+    } catch (_) {}
+    return '${b.length} bytes';
+  }
+
+  /// Extract host hints from a captured IP packet so a live view can label
+  /// flows by domain: DNS A/AAAA answers (answer IP → queried name) and a TLS
+  /// ClientHello's SNI (destination IP → server name). Returns ip→host pairs.
+  static List<MapEntry<String, String>> hostHints(List<int> b) {
+    final out = <MapEntry<String, String>>[];
+    try {
+      if (b.length < 20 || (b[0] >> 4) != 4) return out;
+      final ihl = (b[0] & 0x0f) * 4;
+      final proto = b[9];
+      final dst = _ipv4Str(b, 16);
+      if (proto == 17 && b.length >= ihl + 8) {
+        final sp = _u16(b, ihl), dp = _u16(b, ihl + 2);
+        if (sp == 53 || dp == 53) {
+          final dns = _dns(b, ihl + 8, b.length);
+          String? q;
+          for (final n in dns.children) {
+            if (n.label.startsWith('Query:')) { q = n.label.substring(6).trim(); break; }
+          }
+          if (q != null && q.isNotEmpty) {
+            for (final n in dns.children) {
+              if (n.label.startsWith('RR:') && (n.detail.startsWith('A ') || n.detail.startsWith('AAAA '))) {
+                final ip = n.detail.split('·').last.trim();
+                if (ip.isNotEmpty && ip.contains(RegExp(r'[.:]'))) out.add(MapEntry(ip, q));
+              }
+            }
+          }
+        }
+      } else if (proto == 6) {
+        final dataOff = ((b[ihl + 12] & 0xf0) >> 4) * 4;
+        final payOff = ihl + dataOff;
+        if (payOff < b.length && b[payOff] == 0x16) {
+          for (final rec in _tlsRecords(b, payOff, b.length)) {
+            final sni = _findSni(rec);
+            if (sni != null) { out.add(MapEntry(dst, sni)); break; }
+          }
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  static String? _findSni(DissectNode n) {
+    if (n.label == 'Server Name (SNI)') return n.detail;
+    for (final c in n.children) {
+      final r = _findSni(c);
+      if (r != null) return r;
+    }
+    return null;
+  }
+
   static TopLayer _sniff(List<int> b) {
     // IPv4: version nibble 4, sane IHL, total length not larger than the blob.
     if (b.isNotEmpty && (b[0] >> 4) == 4 && b.length >= 20) {

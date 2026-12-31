@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../app_state.dart';
 import '../burp_tools.dart';
+import '../capture.dart';
 import '../protocol_decode.dart';
 import '../widgets.dart';
 
@@ -686,6 +687,7 @@ class _DecoderTabState extends State<DecoderTab> {
   String jwtAlg = 'HS256';
   String output = '';
   String? error;
+  bool hexOut = false; // output view: false = text, true = hex dump
 
   List<CodecOp> _opsFor(bool enc) =>
       CodecOp.values.where((o) => o.isEncode == enc).toList();
@@ -715,6 +717,34 @@ class _DecoderTabState extends State<DecoderTab> {
 
   @override
   void dispose() { input.dispose(); secret.dispose(); super.dispose(); }
+
+  /// A Wireshark-style hex dump of [s] (its UTF-8 bytes) for the Hex output view.
+  String _hexDump(String s) {
+    final b = utf8.encode(s);
+    final sb = StringBuffer();
+    for (var base = 0; base < b.length; base += 16) {
+      sb.write(base.toRadixString(16).padLeft(4, '0'));
+      sb.write('  ');
+      final ascii = StringBuffer();
+      for (var i = 0; i < 16; i++) {
+        final idx = base + i;
+        if (idx < b.length) {
+          sb.write(b[idx].toRadixString(16).padLeft(2, '0'));
+          sb.write(' ');
+          final c = b[idx];
+          ascii.write(c >= 32 && c < 127 ? String.fromCharCode(c) : '.');
+        } else {
+          sb.write('   ');
+          ascii.write(' ');
+        }
+        if (i == 7) sb.write(' ');
+      }
+      sb.write(' ');
+      sb.write(ascii.toString());
+      sb.write('\n');
+    }
+    return sb.toString();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -771,18 +801,27 @@ class _DecoderTabState extends State<DecoderTab> {
           const Text('Output', style: TextStyle(fontSize: 12, color: _muted, fontWeight: FontWeight.w600)),
           const Spacer(),
           if (output.isNotEmpty) ...[
-            TextButton.icon(
-              icon: const Icon(Icons.arrow_upward, size: 16),
-              label: const Text('Use as input'),
-              onPressed: () { input.text = output; _run(); },
+            SegmentedButton<bool>(
+              style: const ButtonStyle(visualDensity: VisualDensity(horizontal: -3, vertical: -3)),
+              segments: const [
+                ButtonSegment(value: false, label: Text('Text')),
+                ButtonSegment(value: true, label: Text('Hex')),
+              ],
+              selected: {hexOut},
+              onSelectionChanged: (s) => setState(() => hexOut = s.first),
             ),
             IconButton(
               tooltip: 'Copy',
               icon: const Icon(Icons.copy, size: 18),
               onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: output));
+                await Clipboard.setData(ClipboardData(text: hexOut ? _hexDump(output) : output));
                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied.')));
               },
+            ),
+            IconButton(
+              tooltip: 'Use as input',
+              icon: const Icon(Icons.arrow_upward, size: 18),
+              onPressed: () { input.text = output; setState(() => hexOut = false); _run(); },
             ),
           ],
         ]),
@@ -794,7 +833,14 @@ class _DecoderTabState extends State<DecoderTab> {
             constraints: const BoxConstraints(minHeight: 80),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: const Color(0x14ffffff), borderRadius: BorderRadius.circular(8)),
-            child: SelectableText(output.isEmpty ? '-' : output, style: _mono),
+            child: output.isEmpty
+                ? const SelectableText('-', style: _mono)
+                : hexOut
+                    ? SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SelectableText(_hexDump(output), style: _mono.copyWith(fontSize: 11.5)),
+                      )
+                    : SelectableText(output, style: _mono),
           ),
       ]);
   }
@@ -1025,6 +1071,170 @@ class _DissectorTabState extends State<DissectorTab> {
             ),
         ]),
       ),
+    );
+  }
+}
+
+/// Live packet capture (no root) via the VpnService engine. Starts/stops the
+/// capture, lists packets as they arrive, and opens any one in the Dissector.
+/// This device's own traffic only; authorized testing only.
+class CaptureTab extends StatefulWidget {
+  const CaptureTab({super.key});
+  @override
+  State<CaptureTab> createState() => _CaptureTabState();
+}
+
+class _CaptureTabState extends State<CaptureTab> {
+  final _cap = CaptureController();
+  static const _accent = Color(0xff5f9dff);
+
+  @override
+  void dispose() {
+    _cap.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    if (_cap.running) {
+      await _cap.stop();
+    } else {
+      await _cap.start();
+    }
+  }
+
+  void _open(CapturedPacket p) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Dissector')),
+        body: DissectorTab(seedHex: p.hex),
+      ),
+    ));
+  }
+
+  Widget _chip(IconData icon, String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+          Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _cap,
+      builder: (context, _) {
+        return Column(children: [
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xff2a2030),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xff5a3a4a)),
+                ),
+                child: const Text(
+                  'Captures THIS device\'s own traffic through a local VPN (no root). '
+                  'It cannot see other devices\u2019 traffic, and HTTPS payloads stay '
+                  'encrypted. Authorized testing only.',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (!_cap.supported)
+                const Text('Packet capture needs Android (VpnService).', style: TextStyle(color: _muted))
+              else
+                Row(children: [
+                  Icon(Icons.fiber_manual_record, size: 14, color: _cap.running ? const Color(0xff49e7b7) : _muted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(
+                    _cap.starting ? 'Requesting VPN permission…' : _cap.running ? 'Capturing · ${_cap.packets.length} packet(s)' : 'Stopped',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  )),
+                  if (_cap.packets.isNotEmpty)
+                    IconButton(tooltip: 'Clear', icon: const Icon(Icons.delete_sweep), onPressed: _cap.clear),
+                ]),
+              if (_cap.supported) ...[
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  style: _cap.running ? FilledButton.styleFrom(backgroundColor: const Color(0xffff3b5c)) : null,
+                  onPressed: _cap.starting ? null : _toggle,
+                  icon: Icon(_cap.running ? Icons.stop : Icons.play_arrow),
+                  label: Text(_cap.running ? 'Stop capture' : 'Start capture'),
+                ),
+                if (!_cap.running && !_cap.starting)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text('Android will ask you to allow the VPN connection the first time.',
+                        style: TextStyle(color: _muted, fontSize: 12)),
+                  ),
+              ],
+              if (_cap.error != null) ...[
+                const SizedBox(height: 8),
+                Text(_cap.error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ],
+            ]),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: _cap.packets.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Text('No packets yet.\n\nStart capture, then use the phone — every IP packet this '
+                          'device sends or receives appears here. Tap one to dissect it.',
+                          textAlign: TextAlign.center, style: TextStyle(color: _muted)),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    itemCount: _cap.packets.length,
+                    itemBuilder: (_, i) {
+                      final p = _cap.packets[i];
+                      final host = _cap.hostFor(p.remoteIp);
+                      final t = '${p.at.hour.toString().padLeft(2, '0')}:${p.at.minute.toString().padLeft(2, '0')}:${p.at.second.toString().padLeft(2, '0')}';
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 5),
+                        child: ListTile(
+                          dense: true,
+                          isThreeLine: host != null || p.app != null,
+                          leading: const Icon(Icons.bolt, size: 16, color: _accent),
+                          title: Text(p.summary, style: _mono, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (p.app != null || host != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                                    if (p.app != null)
+                                      _chip(Icons.apps, p.app!, const Color(0xffbea3ff)),
+                                    if (host != null)
+                                      _chip(Icons.language, host, const Color(0xff49e7b7)),
+                                  ]),
+                                ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text('${p.bytes.length} B · $t', style: const TextStyle(fontSize: 11, color: _muted)),
+                              ),
+                            ],
+                          ),
+                          trailing: const Icon(Icons.account_tree_outlined, size: 18),
+                          onTap: () => _open(p),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ]);
+      },
     );
   }
 }

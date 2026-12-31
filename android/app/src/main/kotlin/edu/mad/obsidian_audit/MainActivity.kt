@@ -5,23 +5,63 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.VpnService
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Base64
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val channelName = "obsidian/mediastore"
+    private val captureChannelName = "obsidian/capture"
+    private val packetsEventName = "obsidian/capture/packets"
     private val reqPickText = 4211
+    private val reqVpnPrepare = 4212
     private val maxReadChars = 2_000_000
     private var pendingPick: MethodChannel.Result? = null
+    private var pendingVpn: MethodChannel.Result? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        // Capture (VpnService) control channel.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, captureChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "startCapture" -> startCapture(result)
+                    "stopCapture" -> {
+                        ObsidianVpnService.stop(this)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Stream of captured IP packets (Base64), delivered on the main thread.
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, packetsEventName)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    ObsidianVpnService.packetListener = { pkt, app ->
+                        val b64 = Base64.encodeToString(pkt, Base64.NO_WRAP)
+                        val map = hashMapOf<String, Any?>("p" to b64, "app" to app)
+                        mainHandler.post { events?.success(map) }
+                    }
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    ObsidianVpnService.packetListener = null
+                }
+            })
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -48,6 +88,26 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** Start the capture VpnService, asking for VPN consent first if needed.
+     *  The system consent dialog requires a user tap; on approval the service
+     *  starts and returns true, on refusal false. */
+    private fun startCapture(result: MethodChannel.Result) {
+        try {
+            val prepare = VpnService.prepare(this)
+            if (prepare != null) {
+                if (pendingVpn != null) { result.error("BUSY", "VPN consent already in progress", null); return }
+                pendingVpn = result
+                startActivityForResult(prepare, reqVpnPrepare)
+            } else {
+                ensureNotificationPermission()
+                ObsidianVpnService.start(this)
+                result.success(true)
+            }
+        } catch (e: Exception) {
+            result.error("CAPTURE_FAILED", e.message, null)
+        }
     }
 
     /** Ask for POST_NOTIFICATIONS (Android 13+) so the proxy's keep-alive
@@ -85,6 +145,18 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == reqVpnPrepare) {
+            val r = pendingVpn
+            pendingVpn = null
+            if (resultCode == Activity.RESULT_OK) {
+                ensureNotificationPermission()
+                ObsidianVpnService.start(this)
+                r?.success(true)
+            } else {
+                r?.success(false) // user declined consent
+            }
+            return
+        }
         if (requestCode != reqPickText) return
         val r = pendingPick
         pendingPick = null

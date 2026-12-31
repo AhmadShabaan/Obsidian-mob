@@ -223,6 +223,7 @@ enum CodecOp {
   htmlEncode, htmlDecode,
   base64Encode, base64Decode, base64UrlDecode,
   hexEncode, hexDecode,
+  decimalEncode, decimalDecode,
   octalEncode, octalDecode,
   binaryEncode, binaryDecode,
   gzipCompress, gzipDecompress,
@@ -241,8 +242,10 @@ extension CodecOpLabel on CodecOp {
         CodecOp.base64Encode => 'Base64 encode',
         CodecOp.base64Decode => 'Base64 decode',
         CodecOp.base64UrlDecode => 'Base64URL decode',
-        CodecOp.hexEncode => 'ASCII hex encode',
-        CodecOp.hexDecode => 'ASCII hex decode',
+        CodecOp.hexEncode => 'Hex encode (ASCII hex)',
+        CodecOp.hexDecode => 'Hex decode (ASCII hex)',
+        CodecOp.decimalEncode => 'Decimal encode',
+        CodecOp.decimalDecode => 'Decimal decode',
         CodecOp.octalEncode => 'Octal encode',
         CodecOp.octalDecode => 'Octal decode',
         CodecOp.binaryEncode => 'Binary encode',
@@ -271,7 +274,7 @@ extension CodecOpLabel on CodecOp {
   /// JWT).
   bool get isEncode => switch (this) {
         CodecOp.urlEncode || CodecOp.htmlEncode || CodecOp.base64Encode ||
-        CodecOp.hexEncode || CodecOp.octalEncode || CodecOp.binaryEncode ||
+        CodecOp.hexEncode || CodecOp.decimalEncode || CodecOp.octalEncode || CodecOp.binaryEncode ||
         CodecOp.gzipCompress || CodecOp.deflateCompress ||
         CodecOp.md5 || CodecOp.sha1 || CodecOp.sha224 ||
         CodecOp.sha256 || CodecOp.sha384 || CodecOp.sha512 ||
@@ -304,6 +307,10 @@ class Codecs {
         return utf8.encode(input).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
       case CodecOp.hexDecode:
         return _hexDecode(input);
+      case CodecOp.decimalEncode:
+        return utf8.encode(input).map((b) => b.toString()).join(' ');
+      case CodecOp.decimalDecode:
+        return _radixDecode(input, 10);
       case CodecOp.octalEncode:
         return utf8.encode(input).map((b) => b.toRadixString(8).padLeft(3, '0')).join(' ');
       case CodecOp.octalDecode:
@@ -409,7 +416,9 @@ class Codecs {
   }
 
   static String _hexDecode(String input) {
-    final clean = input.replaceAll(RegExp(r'[\s:]'), '');
+    // Tolerate "0x" prefixes and space / colon / comma / dash / dot separators.
+    final clean = input.replaceAll(RegExp(r'0[xX]'), '').replaceAll(RegExp(r'[\s:,.\-]'), '');
+    if (clean.isEmpty) throw const FormatException('No hex digits found');
     if (clean.length.isOdd) throw const FormatException('Hex needs an even number of digits');
     final bytes = <int>[];
     for (var i = 0; i < clean.length; i += 2) {

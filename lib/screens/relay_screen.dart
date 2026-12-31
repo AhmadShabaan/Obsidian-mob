@@ -33,7 +33,7 @@ class RelayScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 8,
+      length: 9,
       child: Column(children: [
         DecoratedBox(
           decoration: const BoxDecoration(
@@ -68,6 +68,7 @@ class RelayScreen extends StatelessWidget {
               _tab(Icons.send, 'Repeater'),
               _tab(Icons.my_location, 'Intruder'),
               _tab(Icons.transform, 'Encode/Decode'),
+              _tab(Icons.sensors, 'Live capture'),
               _tab(Icons.account_tree_outlined, 'Dissector'),
               _tab(Icons.compare_arrows, 'Comparer'),
               _tab(Icons.lock_open, 'Basilisk'),
@@ -81,6 +82,7 @@ class RelayScreen extends StatelessWidget {
             RepeaterPage(app: app),
             IntruderPage(app: app),
             const _TabScaffold(title: 'Decoder / Encoder', child: DecoderTab()),
+            const _TabScaffold(title: 'Live capture', child: CaptureTab()),
             const _TabScaffold(title: 'Dissector', child: DissectorTab()),
             const _TabScaffold(title: 'Comparer', child: ComparerTab()),
             BasiliskPage(app: app),
