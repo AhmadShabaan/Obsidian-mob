@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
@@ -31,7 +33,7 @@ class RelayScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 7,
+      length: 8,
       child: Column(children: [
         DecoratedBox(
           decoration: const BoxDecoration(
@@ -66,6 +68,7 @@ class RelayScreen extends StatelessWidget {
               _tab(Icons.send, 'Repeater'),
               _tab(Icons.my_location, 'Intruder'),
               _tab(Icons.transform, 'Encode/Decode'),
+              _tab(Icons.account_tree_outlined, 'Dissector'),
               _tab(Icons.compare_arrows, 'Comparer'),
               _tab(Icons.lock_open, 'Basilisk'),
             ],
@@ -78,6 +81,7 @@ class RelayScreen extends StatelessWidget {
             RepeaterPage(app: app),
             IntruderPage(app: app),
             const _TabScaffold(title: 'Decoder / Encoder', child: DecoderTab()),
+            const _TabScaffold(title: 'Dissector', child: DissectorTab()),
             const _TabScaffold(title: 'Comparer', child: ComparerTab()),
             BasiliskPage(app: app),
           ]),
@@ -176,6 +180,20 @@ class HttpHistoryPage extends StatelessWidget {
     );
   }
 
+  /// Reconstruct the raw HTTP request bytes for this exchange and return them
+  /// as hex, so the Dissector can parse the request line, headers and body.
+  String _rawRequestHex(ProxyExchange ex) {
+    final uri = Uri.tryParse(ex.url);
+    final path = uri == null ? ex.url : (uri.hasQuery ? '${uri.path}?${uri.query}' : (uri.path.isEmpty ? '/' : uri.path));
+    final b = StringBuffer()..write('${ex.method} $path HTTP/1.1\r\n');
+    for (final h in ex.reqHeaders) {
+      b.write('${h.key}: ${h.value}\r\n');
+    }
+    b.write('\r\n');
+    if (ex.reqBody.isNotEmpty) b.write(ex.reqBody);
+    return latin1.encode(b.toString()).map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  }
+
   HttpExchange _seedFrom(ProxyExchange ex) => HttpExchange(
         method: ex.method,
         url: ex.url,
@@ -217,6 +235,18 @@ class HttpHistoryPage extends StatelessWidget {
                 },
                 icon: const Icon(Icons.my_location, size: 18),
                 label: const Text('Send to Intruder'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                            appBar: AppBar(title: const Text('Dissector')),
+                            body: DissectorTab(seedHex: _rawRequestHex(ex)),
+                          )));
+                },
+                icon: const Icon(Icons.account_tree_outlined, size: 18),
+                label: const Text('Send to Dissector'),
               ),
             ]),
             const Divider(height: 24),

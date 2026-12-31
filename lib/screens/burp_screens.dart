@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../app_state.dart';
 import '../burp_tools.dart';
+import '../protocol_decode.dart';
 import '../widgets.dart';
 
 /// Cap on payloads streamed from a device wordlist into an Intruder set, so a
@@ -796,6 +797,235 @@ class _DecoderTabState extends State<DecoderTab> {
             child: SelectableText(output.isEmpty ? '-' : output, style: _mono),
           ),
       ]);
+  }
+}
+
+/// Wireshark-style packet / payload Dissector. Paste a blob (hex, Base64 or
+/// raw), optionally force the starting layer ("Decode as"), and it walks the
+/// protocol stack — Ethernet → IP → TCP/UDP/ICMP → DNS / TLS / HTTP — into an
+/// expandable field tree with a byte-highlighting hex view. Tap any field to
+/// light up the exact bytes it covers. Structure only; TLS payloads stay
+/// encrypted (the handshake, SNI and JA3 are read from cleartext).
+class DissectorTab extends StatefulWidget {
+  const DissectorTab({super.key, this.seedHex});
+
+  /// When set, pre-fills the input with this hex and dissects it immediately —
+  /// used by "Send to Dissector" from HTTP history.
+  final String? seedHex;
+
+  @override
+  State<DissectorTab> createState() => _DissectorTabState();
+}
+
+class _DissectorTabState extends State<DissectorTab> {
+  final _input = TextEditingController();
+  PayloadEncoding _enc = PayloadEncoding.auto;
+  TopLayer _layer = TopLayer.auto;
+  List<int> _bytes = const [];
+  List<DissectNode> _roots = const [];
+  String? _error;
+  int _selOff = -1, _selLen = 0;
+
+  static const _accent = Color(0xff5f9dff);
+  static const _hexCap = 4096;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.seedHex != null) {
+      _input.text = widget.seedHex!;
+      _enc = PayloadEncoding.hex;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+    }
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  void _run() {
+    setState(() {
+      _selOff = -1;
+      _selLen = 0;
+      try {
+        if (_input.text.trim().isEmpty) {
+          _bytes = const [];
+          _roots = const [];
+          _error = null;
+          return;
+        }
+        _bytes = decodePayload(_input.text, _enc);
+        _roots = Dissector.dissect(_bytes, hint: _layer);
+        _error = null;
+      } catch (e) {
+        _error = e is FormatException ? e.message : '$e';
+        _bytes = const [];
+        _roots = const [];
+      }
+    });
+  }
+
+  void _select(DissectNode n) {
+    if (n.length <= 0) return;
+    setState(() {
+      _selOff = n.offset;
+      _selLen = n.length;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(padding: const EdgeInsets.all(14), children: [
+      Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0xff2a2030),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xff5a3a4a)),
+        ),
+        child: const Text(
+          'Dissect captured or pasted bytes. Parses structure only — it does not '
+          'decrypt. Authorized data only.',
+          style: TextStyle(fontSize: 12.5),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(
+          child: DropdownButtonFormField<PayloadEncoding>(
+            initialValue: _enc,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Input', isDense: true, border: OutlineInputBorder()),
+            items: [for (final e in PayloadEncoding.values) DropdownMenuItem(value: e, child: Text(e.label))],
+            onChanged: (v) { if (v != null) { _enc = v; _run(); } },
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: DropdownButtonFormField<TopLayer>(
+            initialValue: _layer,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Decode as', isDense: true, border: OutlineInputBorder()),
+            items: [for (final l in TopLayer.values) DropdownMenuItem(value: l, child: Text(l.label))],
+            onChanged: (v) { if (v != null) { _layer = v; _run(); } },
+          ),
+        ),
+      ]),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _input,
+        maxLines: 6,
+        minLines: 4,
+        style: _mono,
+        onChanged: (_) => _run(),
+        decoration: const InputDecoration(
+          labelText: 'Payload (hex, Base64 or raw)',
+          hintText: '45 00 00 3c …  or  RQAA…',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Row(children: [
+        FilledButton.icon(onPressed: _run, icon: const Icon(Icons.account_tree_outlined, size: 18), label: const Text('Dissect')),
+        const Spacer(),
+        if (_bytes.isNotEmpty) Text('${_bytes.length} bytes', style: const TextStyle(color: _muted, fontSize: 12)),
+      ]),
+      if (_error != null) ...[
+        const SizedBox(height: 12),
+        Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      ],
+      if (_roots.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        const Text('PROTOCOL TREE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _accent, letterSpacing: 0.5)),
+        const SizedBox(height: 6),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          decoration: BoxDecoration(color: const Color(0x14ffffff), borderRadius: BorderRadius.circular(8)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (final r in _roots) ..._treeRows(r, 0)],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('HEX', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _accent, letterSpacing: 0.5)),
+        const SizedBox(height: 6),
+        _hexView(),
+      ],
+    ]);
+  }
+
+  List<Widget> _treeRows(DissectNode n, int depth) {
+    final selected = n.length > 0 && n.offset == _selOff && n.length == _selLen;
+    final rows = <Widget>[
+      InkWell(
+        onTap: n.length > 0 ? () => _select(n) : null,
+        child: Container(
+          color: selected ? _accent.withValues(alpha: 0.18) : null,
+          padding: EdgeInsets.fromLTRB(10 + depth * 14.0, 3, 10, 3),
+          child: RichText(
+            text: TextSpan(style: _mono, children: [
+              TextSpan(text: n.label, style: const TextStyle(color: Color(0xffd6ccff), fontWeight: FontWeight.w600)),
+              if (n.detail.isNotEmpty) TextSpan(text: '  ${n.detail}', style: const TextStyle(color: Color(0xffc8ceda))),
+            ]),
+          ),
+        ),
+      ),
+    ];
+    for (final c in n.children) {
+      rows.addAll(_treeRows(c, depth + 1));
+    }
+    return rows;
+  }
+
+  Widget _hexView() {
+    final n = _bytes.length < _hexCap ? _bytes.length : _hexCap;
+    final rows = <Widget>[];
+    for (var base = 0; base < n; base += 16) {
+      final spans = <TextSpan>[
+        TextSpan(text: '${base.toRadixString(16).padLeft(4, '0')}  ', style: const TextStyle(color: _muted)),
+      ];
+      final ascii = StringBuffer();
+      for (var i = 0; i < 16; i++) {
+        final idx = base + i;
+        if (idx < n) {
+          final sel = _selOff >= 0 && idx >= _selOff && idx < _selOff + _selLen;
+          spans.add(TextSpan(
+            text: '${_bytes[idx].toRadixString(16).padLeft(2, '0')} ',
+            style: TextStyle(
+              color: sel ? Colors.white : const Color(0xffc8ceda),
+              backgroundColor: sel ? _accent.withValues(alpha: 0.5) : null,
+            ),
+          ));
+          final c = _bytes[idx];
+          ascii.write(c >= 32 && c < 127 ? String.fromCharCode(c) : '.');
+        } else {
+          spans.add(const TextSpan(text: '   '));
+          ascii.write(' ');
+        }
+        if (i == 7) spans.add(const TextSpan(text: ' '));
+      }
+      spans.add(TextSpan(text: '  ${ascii.toString()}', style: const TextStyle(color: _muted)));
+      rows.add(RichText(text: TextSpan(style: _mono.copyWith(fontSize: 11.5), children: spans)));
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: const Color(0xff0c0b14), borderRadius: BorderRadius.circular(8)),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ...rows,
+          if (_bytes.length > _hexCap)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('… ${_bytes.length - _hexCap} more bytes not shown', style: const TextStyle(color: _muted, fontSize: 11)),
+            ),
+        ]),
+      ),
+    );
   }
 }
 
