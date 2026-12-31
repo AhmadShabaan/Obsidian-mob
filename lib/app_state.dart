@@ -940,6 +940,8 @@ class AppState extends ChangeNotifier {
     lanHosts.clear();
     sweepStatus = 'Sweeping $base.1-254…';
     notifyListeners();
+    // Record the sweep in history like every other tool.
+    final run = logToolRun('LAN discovery', '$base.0/24');
     final watch = Stopwatch()..start();
     try {
       await for (final host in LanDiscovery.sweep(base, rules,
@@ -952,10 +954,27 @@ class AppState extends ChangeNotifier {
         lanHosts.sort((a, b) => a.lastOctet.compareTo(b.lastOctet));
         notifyListeners();
       }
-      sweepStatus = '${cancelSweep ? 'Stopped' : 'Done'}: ${lanHosts.length} live hosts in '
-          '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)}s';
+      final secs = (watch.elapsedMilliseconds / 1000).toStringAsFixed(1);
+      sweepStatus = '${cancelSweep ? 'Stopped' : 'Done'}: ${lanHosts.length} live hosts in ${secs}s';
+      finishToolRun(
+        run,
+        '${cancelSweep ? 'Stopped — ' : ''}${lanHosts.length} live host(s) in ${secs}s',
+        details: [
+          'Subnet $base.0/24 · ${cancelSweep ? 'stopped at' : 'swept'} $sweepDone/254 in ${secs}s',
+          '',
+          if (lanHosts.isEmpty)
+            'No live hosts found.'
+          else
+            for (final h in lanHosts)
+              '${h.hostname == null ? h.ip : '${h.hostname} (${h.ip})'} · ${h.kind}'
+                  '${h.latencyMs > 0 ? ' · ${h.latencyMs} ms' : ''} · found by ${h.methods.join(', ')}'
+                  '${h.openPorts.isEmpty ? '' : ' · open ${h.openPorts.join(', ')}'}'
+                  '${h.announce == null ? '' : ' · announces ${h.announce}'}',
+        ].join('\n'),
+      );
     } catch (e) {
       sweepStatus = 'Sweep failed: $e';
+      finishToolRun(run, 'Failed: $e');
     } finally {
       sweeping = false;
       notifyListeners();
